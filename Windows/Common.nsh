@@ -18,8 +18,10 @@ Var PreInstallDirList
 Var NewDirsList
 
 Var UsedZip
+Var Force32
 
 !include "WinVer.nsh"
+!include "x64.nsh"
 
 !include "StrFunc.nsh"
 ; "Import"
@@ -238,6 +240,18 @@ Section /o "Keep the installer files"
 	StrCpy $KeepFiles "keep_files"
 SectionEnd
 
+!if "${GAME}" == "ut99"
+Section /o "Install the 32-bit version of the game" SecForce32
+	StrCpy $Force32 "1"
+SectionEnd
+
+Function .onInit
+	${IfNot} ${RunningX64}
+		SectionSetText ${SecForce32} "" ; hide: 32-bit OS gets the 32-bit version anyway
+	${EndIf}
+FunctionEnd
+!endif
+
 ;--------------------------------
 ; Visual C++ Redistributable x86
 ;--------------------------------
@@ -273,10 +287,9 @@ SectionEnd
 ;--------------------------------
 Section "Visual C++ Redistributable (x64)" 
 	; Check if we are on a 64-bit OS first using standard NSIS instruction
-	StrCmp $PROGRAMFILES64 "" VCRedist64_Done
-	; If simple string is empty, we are likely on 32-bit
-	; (LogicLib usually handles this better, but here is a simple workaround)
-	; Assuming modern Game installer running on x64 OS:
+	${IfNot} ${RunningX64}
+		Goto VCRedist64_Done
+	${EndIf}
 
 	; Check if x64 runtime is already installed
 	ReadRegDWORD $0 HKLM "SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64" "Installed"
@@ -563,8 +576,14 @@ skip_bp4:
 	StrCpy $WinVer "-Windows"
 	
 	StrCmp "${GAME}" "ut99" 0 skip_check_xp
+	; Assets: -Windows-amd64.zip, -Windows-x86.zip, -WindowsXP-x86.zip (plain "-Windows" also hits SDK-Windows.zip)
 	${If} ${AtMostWinXP} ; Running on XP or older. Surely not running on Vista. Maybe 98, or even 95.
 		StrCpy $WinVer "-WindowsXP"
+	${ElseIf} ${RunningX64}
+	${AndIf} $Force32 == ""
+		StrCpy $WinVer "-Windows-amd64"
+	${Else}
+		StrCpy $WinVer "-Windows-x86"
 	${EndIf}
 
 skip_check_xp:
